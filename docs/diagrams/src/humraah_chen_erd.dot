@@ -1,0 +1,212 @@
+graph HumraahChenERD {
+  layout=neato;
+  overlap=false;
+  splines=true;
+  sep="+10,10";
+  esep="+6,6";
+  size="15,10!";
+  ratio=0.66;
+  dpi=220;
+  bgcolor="#FFFFFF";
+  node [fontname="Arial", fontsize=11, margin="0.06,0.04"];
+  edge [fontname="Arial", fontsize=10, color="#334155", len=1.25];
+
+  // ==================== ENTITIES (Rectangles) ====================
+  node [shape=box, style="filled,bold", fillcolor="#E8F1FA", color="#1E3A5F", penwidth=1.6, width=1.45, height=0.52];
+  E_User              [label="User"];
+  E_ConstraintProfile [label="ConstraintProfile"];
+  E_DailyPlan         [label="DailyPlan"];
+  E_Recipe            [label="Recipe"];
+  E_Ingredient        [label="Ingredient"];
+  E_Exercise          [label="Exercise"];
+  E_WellnessHabit     [label="WellnessHabit"];
+  E_EveningCheckIn    [label="EveningCheckIn"];
+  E_WearableLog       [label="WearableLog"];
+  E_ExpertProfile     [label="ExpertProfile"];
+  E_ExpertReview      [label="ExpertReview"];
+  E_Vendor            [label="Vendor"];
+  E_Subscription      [label="Subscription"];
+
+  // ==================== RELATIONSHIPS (Diamonds) ====================
+  node [shape=diamond, style="filled", fillcolor="#FFF3E0", color="#9A3412", penwidth=1.3, width=1.25, height=0.65];
+  R_Owns          [label="owns"];
+  R_Receives      [label="receives"];
+  R_Submits       [label="submits"];
+  R_Syncs         [label="syncs"];
+  R_Holds         [label="holds"];
+  R_AppliesAs     [label="applies_as"];
+  R_Verifies      [label="verifies"];
+  R_ReviewedBy    [label="reviewed_by"];
+  R_Authors       [label="authors"];
+  R_Contains      [label="contains"];
+  R_IncludesMeal  [label="includes_meal"];
+  R_IncludesEx    [label="includes_ex"];
+  R_IncludesHabit [label="includes_habit"];
+  R_Discovers     [label="discovers"];
+
+  // ==================== ATTRIBUTES (Ovals) ====================
+  node [shape=ellipse, style="filled", fillcolor="#FFFFFF", color="#475569", penwidth=1.0, width=0.9, height=0.38];
+
+  // User attributes
+  A_u_id     [label=<<u>user_id</u>>];
+  A_u_email  [label="email"];
+  A_u_name   [label="full_name"];
+  A_u_role   [label="role"];
+  A_u_lang   [label="language_pref"];
+
+  // ConstraintProfile attributes
+  A_cp_id     [label=<<u>profile_id</u>>];
+  A_cp_ver    [label="version"];
+  A_cp_bud    [label="daily_budget_pkr"];
+  A_cp_halal  [label="is_halal"];
+  A_cp_fit    [label="fitness_level"];
+  A_cp_rout   [label="routine_type"];
+  A_cp_cycle  [label="cycle_phase (O)"];
+  A_cp_ing    [label="local_ingredients", peripheries=2];
+  A_cp_cond   [label="health_conditions", peripheries=2];
+  A_cp_allg   [label="allergies", peripheries=2];
+  A_cp_eq     [label="equipment", peripheries=2];
+
+  // DailyPlan attributes
+  A_dp_id     [label=<<u>plan_id</u>>];
+  A_dp_date   [label="plan_date"];
+  A_dp_tier   [label="tier"];
+  A_dp_stat   [label="status"];
+  A_dp_badge  [label="badge_type"];
+  A_dp_cost   [label="total_pkr_cost"];
+  A_dp_sla    [label="sla_deadline (O)"];
+
+  // Recipe attributes
+  A_r_id      [label=<<u>recipe_id</u>>];
+  A_r_title   [label="title"];
+  A_r_slot    [label="meal_slot"];
+  A_r_pkr     [label="estimated_pkr"];
+  A_r_halal   [label="is_halal"];
+  A_r_allg    [label="allergen_tags", peripheries=2];
+
+  // Contains relationship attributes
+  A_ri_qty    [label="quantity"];
+  A_ri_unit   [label="unit_name"];
+
+  // Ingredient attributes
+  A_i_id      [label=<<u>ingredient_id</u>>];
+  A_i_loc     [label="local_name"];
+  A_i_cost    [label="cost_per_unit_pkr"];
+  A_i_halal   [label="is_halal"];
+  A_i_allg    [label="allergen_tags", peripheries=2];
+
+  // Exercise attributes
+  A_ex_id     [label=<<u>exercise_id</u>>];
+  A_ex_name   [label="name"];
+  A_ex_musc   [label="target_muscle"];
+  A_ex_lvl    [label="difficulty_level"];
+  A_ex_eq     [label="required_equipment"];
+  A_ex_gif    [label="gif_url"];
+
+  // WellnessHabit attributes
+  A_wh_id     [label=<<u>habit_id</u>>];
+  A_wh_title  [label="title"];
+  A_wh_cat    [label="category"];
+  A_wh_dur    [label="duration_mins"];
+
+  // EveningCheckIn attributes
+  A_ec_id     [label=<<u>checkin_id</u>>];
+  A_ec_date   [label="checkin_date"];
+  A_ec_mood   [label="mood_score"];
+  A_ec_eng    [label="energy_score"];
+
+  // WearableLog attributes
+  A_wl_id     [label=<<u>log_id</u>>];
+  A_wl_date   [label="log_date"];
+  A_wl_steps  [label="steps (O)"];
+  A_wl_sleep  [label="sleep_hours (O)"];
+  A_wl_plat   [label="source_platform"];
+
+  // ExpertProfile attributes
+  A_ep_id     [label=<<u>expert_id</u>>];
+  A_ep_dom    [label="domain_tag"];
+  A_ep_lic    [label="license_doc_url"];
+  A_ep_stat   [label="approval_status"];
+  A_ep_rej    [label="rejection_reason (O)"];
+
+  // ExpertReview attributes
+  A_er_id     [label=<<u>review_id</u>>];
+  A_er_dec    [label="decision"];
+  A_er_ann    [label="annotation (O)"];
+  A_er_dt     [label="reviewed_at"];
+
+  // Vendor attributes
+  A_v_id      [label=<<u>vendor_id</u>>];
+  A_v_name    [label="name"];
+  A_v_city    [label="city"];
+  A_v_cost    [label="avg_cost_pkr"];
+  A_v_wa      [label="whatsapp_url (O)"];
+
+  // Subscription attributes
+  A_s_id      [label=<<u>subscription_id</u>>];
+  A_s_prov    [label="gateway_provider"];
+  A_s_ref     [label="transaction_ref"];
+  A_s_amt     [label="amount_pkr"];
+  A_s_stat    [label="status"];
+
+  // ==================== ENTITY-ATTRIBUTE LINKS ====================
+  edge [len=0.82, color="#64748B"];
+  E_User -- {A_u_id A_u_email A_u_name A_u_role A_u_lang};
+  E_ConstraintProfile -- {A_cp_id A_cp_ver A_cp_bud A_cp_halal A_cp_fit A_cp_rout A_cp_cycle A_cp_ing A_cp_cond A_cp_allg A_cp_eq};
+  E_DailyPlan -- {A_dp_id A_dp_date A_dp_tier A_dp_stat A_dp_badge A_dp_cost A_dp_sla};
+  E_Recipe -- {A_r_id A_r_title A_r_slot A_r_pkr A_r_halal A_r_allg};
+  R_Contains -- {A_ri_qty A_ri_unit};
+  E_Ingredient -- {A_i_id A_i_loc A_i_cost A_i_halal A_i_allg};
+  E_Exercise -- {A_ex_id A_ex_name A_ex_musc A_ex_lvl A_ex_eq A_ex_gif};
+  E_WellnessHabit -- {A_wh_id A_wh_title A_wh_cat A_wh_dur};
+  E_EveningCheckIn -- {A_ec_id A_ec_date A_ec_mood A_ec_eng};
+  E_WearableLog -- {A_wl_id A_wl_date A_wl_steps A_wl_sleep A_wl_plat};
+  E_ExpertProfile -- {A_ep_id A_ep_dom A_ep_lic A_ep_stat A_ep_rej};
+  E_ExpertReview -- {A_er_id A_er_dec A_er_ann A_er_dt};
+  E_Vendor -- {A_v_id A_v_name A_v_city A_v_cost A_v_wa};
+  E_Subscription -- {A_s_id A_s_prov A_s_ref A_s_amt A_s_stat};
+
+  // ==================== RELATIONSHIPS & CARDINALITIES ====================
+  edge [len=1.55, color="#1E3A5F", penwidth=1.3];
+  E_User -- R_Owns [label="1"];
+  R_Owns -- E_ConstraintProfile [label="N"];
+
+  E_User -- R_Receives [label="1"];
+  R_Receives -- E_DailyPlan [label="N"];
+
+  E_User -- R_Submits [label="1"];
+  R_Submits -- E_EveningCheckIn [label="N"];
+
+  E_User -- R_Syncs [label="1"];
+  R_Syncs -- E_WearableLog [label="N"];
+
+  E_User -- R_Holds [label="1"];
+  R_Holds -- E_Subscription [label="N"];
+
+  E_User -- R_AppliesAs [label="1"];
+  R_AppliesAs -- E_ExpertProfile [label="1"];
+
+  E_User -- R_Verifies [label="1 (Admin)"];
+  R_Verifies -- E_ExpertProfile [label="N"];
+
+  E_DailyPlan -- R_ReviewedBy [label="1"];
+  R_ReviewedBy -- E_ExpertReview [label="N"];
+
+  E_ExpertProfile -- R_Authors [label="1"];
+  R_Authors -- E_ExpertReview [label="N"];
+
+  E_Recipe -- R_Contains [label="M"];
+  R_Contains -- E_Ingredient [label="N"];
+
+  E_DailyPlan -- R_IncludesMeal [label="M"];
+  R_IncludesMeal -- E_Recipe [label="N"];
+
+  E_DailyPlan -- R_IncludesEx [label="M"];
+  R_IncludesEx -- E_Exercise [label="N"];
+
+  E_DailyPlan -- R_IncludesHabit [label="M"];
+  R_IncludesHabit -- E_WellnessHabit [label="N"];
+
+  E_User -- R_Discovers [label="M"];
+  R_Discovers -- E_Vendor [label="N"];
+}

@@ -1,0 +1,51 @@
+@startuml
+title Humraah (F26CS018) — Screen Navigation Flow (Mobile & Web Portals)
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName "Arial"
+skinparam defaultFontSize 10
+skinparam state {
+  BackgroundColor #F8FAFC
+  BorderColor #1E3A5F
+  ArrowColor #334155
+}
+
+state "Flutter Mobile App (iOS & Android)" as Mobile {
+  state "Splash & Auth Gate" as Auth
+  state "Email Verification Screen" as Verify
+  state "8-Step Onboarding Wizard" as Onboard
+  state "3-Pillar Plan Home\n(Diet | Fitness | Wellness)" as Home
+  state "Meal Detail &\nIngredient Substitute Modal" as DietModal
+  state "Meal Discovery\n(Vendor Redirect)" as Vendors
+  state "Exercise Detail\n(Autoplay GIF & Alternatives)" as FitDetail
+  state "Evening Check-In Form\n(Post 8 PM Prompt)" as CheckIn
+  state "Weekly Progress &\nSettings (Wearables / Cycle)" as Settings
+
+  [*] --> Auth
+  Auth --> Verify : New Sign-Up
+  Verify --> Onboard : Email Verified
+  Auth --> Home : Verified & Onboarded
+  Onboard --> Home : All 8 Constraints Saved
+  Home --> DietModal : Tap Meal / Substitute
+  DietModal --> Vendors : Find Nearby Tiffin
+  Home --> FitDetail : Tap Exercise Card
+  Home --> CheckIn : Evening Prompt / Tab
+  CheckIn --> Home : Next-Day Weights Saved
+  Home --> Settings : Profile / Settings
+}
+
+state "Flutter Web Portal (RBAC-Gated)" as Web {
+  state "Portal Login (Supabase Auth)" as WLogin
+  state "Expert Review Queue\n(Domain-Filtered)" as EQueue
+  state "Split-Pane Plan Editor\n(Anonymised Constraints + Annotate)" as EReview
+  state "Admin Verification Queue\n(License PDF Viewer)" as AQueue
+
+  [*] --> WLogin
+  WLogin --> EQueue : role = expert (approved)
+  EQueue --> EReview : Select Pending Plan
+  EReview --> EQueue : Approve / Flag Unsafe
+  WLogin --> AQueue : role = admin
+}
+
+@enduml

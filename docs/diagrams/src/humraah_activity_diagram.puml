@@ -1,0 +1,70 @@
+@startuml
+title Humraah (F26CS018) — UML Activity Diagram: Daily Adaptive Wellness Loop
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName "Arial"
+skinparam defaultFontSize 10
+skinparam activity {
+  BackgroundColor #F8FAFC
+  BorderColor #1E3A5F
+  DiamondBackgroundColor #FFF7ED
+  DiamondBorderColor #9A3412
+  ArrowColor #334155
+}
+
+start
+:User opens Humraah Mobile App;
+
+if (Authenticated & Email Verified?) then (No)
+  :Register / Login via Supabase Auth\nand verify email;
+else (Yes)
+endif
+
+if (8-Constraint Profile Complete?) then (No)
+  :Complete 8-Dimension Onboarding Wizard\n(Step 1 to Step 8);
+else (Yes)
+endif
+
+:Load Latest Evening Check-In\n& Optional Wearable Data (10s timeout);
+
+fork
+  :Diet Engine\n(SQL Hard-Filter + TF-IDF + SVD + XGBoost);
+fork again
+  :Fitness Engine\n(Level/Equipment/Energy + GIFs);
+fork again
+  :Mental Wellness Engine\n(Mood/Energy 48h Rotation + Cycle Mode);
+end fork
+
+if (User Subscription Tier?) then (Free Tier)
+  :Deliver Instant Plan <= 5s\n(badge: ai_free);
+else (Premium Tier)
+  :Queue in Expert Portal\n("Pending Expert Review", logging locked);
+  if (Expert Action Within 24h?) then (Approved / Modified)
+    :Deliver Verified Plan\n(badge: verified_expert);
+  elseif (Flagged Unsafe) then
+    :Hold Delivery & Trigger Safety Revision;
+    stop
+  else (24h Timeout via pg_cron)
+    :Auto-Approve Fallback\n(badge: ai_fallback);
+  endif
+endif
+
+repeat
+  :User Views Daily Diet, GIF Workout & Habits;
+  if (Need Ingredient Substitute?) then (Yes)
+    :Encode via ONNX MiniLM-L6-v2 &\nQuery pgvector HNSW (Halal/Allergy Filtered);
+  else (No)
+  endif
+  if (Order Nearby Tiffin / Meal?) then (Yes)
+    :Filter Vendors by Budget/Halal &\nRedirect (WhatsApp / Tel / Delivery Link);
+  else (No)
+  endif
+repeat while (More actions today?) is (Yes)
+->No;
+
+:Evening Check-In After 8 PM\n(Mood 1-5, Energy 1-5, Pillar Adherence);
+:Persist in Supabase & Update Next-Day Weights;
+stop
+
+@enduml

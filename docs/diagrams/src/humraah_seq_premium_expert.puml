@@ -1,0 +1,56 @@
+@startuml
+title Humraah (F26CS018) — Sequence Diagram: Premium Expert Review & 24h SLA Fallback
+autonumber
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName "Arial"
+skinparam defaultFontSize 10
+skinparam sequence {
+  ArrowColor #1E3A5F
+  LifeLineBorderColor #334155
+  ParticipantBorderColor #1E3A5F
+  ParticipantBackgroundColor #F8FAFC
+  ActorBorderColor #1E3A5F
+  ActorBackgroundColor #EBF2FA
+}
+
+actor "Premium User\n(Flutter Mobile)" as PUser
+participant "FastAPI\nGateway" as API
+participant "PlanOrchestrator" as Orch
+database "Supabase\nPostgreSQL" as DB
+actor "Licensed Expert\n(Flutter Web Portal)" as Expert
+participant "Supabase pg_cron\n(15-min Sweep)" as Cron
+
+PUser -> API : POST /api/v1/plans/generate (JWT role=premium)
+API -> Orch : generate_plan_parallel(context)
+Orch --> API : AI-Generated Draft DailyPlan
+API -> DB : INSERT daily_plans (status='pending_review', sla_deadline=NOW()+24h)
+API --> PUser : 202 Accepted ("Pending Expert Review" banner, logging locked)
+
+alt Expert Reviews Within 24 Hours
+  Expert -> API : GET /api/v1/expert/queue (JWT role=expert, domain_tag)
+  API -> DB : Fetch anonymised constraints + plans matching domain_tag
+  DB --> Expert : Pending review queue
+
+  alt Expert Approves or Modifies & Annotates
+    Expert -> API : POST /api/v1/expert/plans/{plan_id}/review (approved / modified)
+    API -> DB : UPDATE daily_plans SET status='approved', badge_type='verified_expert'
+    API -> DB : INSERT INTO expert_reviews (expert_id, annotation, modified_payload)
+    API --> Expert : 200 OK (Review recorded)
+    API --> PUser : In-App Notification ("Plan Verified by Licensed Expert")
+    PUser -> API : GET /api/v1/plans/today
+    API --> PUser : Unlocked Plan + Verified Professional Badge
+  else Expert Flags Plan as Unsafe
+    Expert -> API : POST /api/v1/expert/plans/{plan_id}/review (flagged_unsafe)
+    API -> DB : UPDATE daily_plans SET status='revision_required'
+    API --> PUser : Notify ("Plan under safety revision — delivery held")
+  end
+else 24-Hour SLA Breached (No Expert Action)
+  Cron -> DB : UPDATE daily_plans SET status='auto_approved', badge_type='ai_fallback'\nWHERE status='pending_review' AND sla_deadline < NOW()
+  DB --> Cron : Expired premium plans unlocked
+  PUser -> API : GET /api/v1/plans/today
+  API --> PUser : Unlocked Plan + "AI-Generated (SLA Fallback)" Badge
+end
+
+@enduml

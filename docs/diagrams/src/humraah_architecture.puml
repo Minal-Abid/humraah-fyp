@@ -1,0 +1,95 @@
+@startuml
+title Humraah (F26CS018) — High-Level Layered Modular Monolith Architecture
+skinparam dpi 150
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam defaultFontName "Arial"
+skinparam defaultFontSize 11
+skinparam packageStyle rectangle
+
+skinparam package {
+  BorderColor #2C3E50
+  BackgroundColor #F8FAFC
+  FontStyle bold
+}
+skinparam component {
+  BackgroundColor #FFFFFF
+  BorderColor #334155
+}
+skinparam database {
+  BackgroundColor #EEF4FF
+  BorderColor #1E40AF
+}
+
+top to bottom direction
+
+package "1. Presentation Layer" as L1 #F1F5F9 {
+  component "Flutter Mobile App (iOS & Android)\nOnboarding | 3-Pillar Plan | Meal Discovery | Health Sync" as MobileApp
+  component "Flutter Web Portal (RBAC-Gated)\nExpert Review Queue & Admin License Approval" as WebPortal
+}
+
+package "2. API & Orchestration Layer (Dockerized FastAPI)" as L2 #EFF6FF {
+  component "FastAPI REST Gateway\nVersioned /api/v1 + Pydantic" as Gateway
+  component "Supabase JWT & RBAC Middleware\nRoles: free | premium | expert | admin" as AuthMW
+  component "Async PlanOrchestrator\nasyncio.gather (return_exceptions=True)" as Orchestrator
+  component "Diet Engine\nSQL Filter + TF-IDF + SVD + XGBoost" as DietEngine
+  component "Fitness Engine\nLevel/Equip/Energy Filter + GIFs" as FitnessEngine
+  component "Mental Wellness Engine\nMood/Energy 48h + Cycle Mode" as WellnessEngine
+  component "Substitution Service\nONNX MiniLM-L6-v2 (90 MB)" as SubService
+  component "Meal Discovery Service\nCity/Budget Filter & Deep-Links" as MealService
+  component "Expert & Admin Service\nReview Queue + License Gating" as ExpertService
+
+  Gateway --> AuthMW
+  AuthMW --> Orchestrator
+  AuthMW --> SubService
+  AuthMW --> MealService
+  AuthMW --> ExpertService
+  Orchestrator --> DietEngine
+  Orchestrator --> FitnessEngine
+  Orchestrator --> WellnessEngine
+}
+
+package "3. Unified Data & Cache Tier" as L3 #FEFCE8 {
+  database "Supabase PostgreSQL 15+\n14 Tables + pgvector (HNSW) + RLS" as SupabaseDB
+  component "Supabase Auth (GoTrue)\nEmail Verification & JWT" as SupabaseAuth
+  component "Supabase Storage\nLicenses & Precomputed ML" as SupabaseStorage
+  component "Supabase pg_cron\n15-min Sweep (24h SLA)" as PgCron
+  database "Upstash Redis\n24h Daily Plan Cache" as UpstashRedis
+
+  PgCron --> SupabaseDB : 24h SLA Sweep
+}
+
+package "4. External Integrations & Adapters" as L4 #F0FDF4 {
+  component "Health Connect & HealthKit\n(Flutter health plugin)" as Wearables
+  component "JazzCash / EasyPaisa Adapter\n(PaymentGatewayInterface)" as Payments
+  component "Vendor Deep-Links\nWhatsApp / Tel / Delivery" as VendorLinks
+  component "FitnessDB CDN\n1,500+ Workout GIFs" as GifCDN
+}
+
+MobileApp --> Gateway : HTTPS REST + JWT
+WebPortal --> Gateway : HTTPS REST + JWT
+
+MobileApp -[hidden]down-> Gateway
+WebPortal -[hidden]down-> AuthMW
+
+Gateway ..> UpstashRedis : Cache (24h TTL)
+Gateway --> Payments : Sandbox Checkout
+AuthMW --> SupabaseAuth : Verify JWT
+
+DietEngine --> SupabaseDB
+FitnessEngine --> SupabaseDB
+WellnessEngine --> SupabaseDB
+SubService --> SupabaseDB : Cosine + SQL
+MealService --> SupabaseDB
+ExpertService --> SupabaseDB
+ExpertService --> SupabaseStorage : Licenses
+
+SupabaseDB -[hidden]down-> Wearables
+UpstashRedis -[hidden]down-> GifCDN
+
+MobileApp ..> Wearables : On-Device Sync
+MobileApp ..> VendorLinks : Redirect
+MobileApp ..> GifCDN : Autoplay GIFs
+
+@enduml

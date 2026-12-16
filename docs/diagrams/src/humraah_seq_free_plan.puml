@@ -1,0 +1,63 @@
+@startuml
+title Humraah (F26CS018) — Sequence Diagram: Free-Tier Daily Plan Generation (<= 5s SLA)
+autonumber
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName "Arial"
+skinparam defaultFontSize 10
+skinparam sequence {
+  ArrowColor #1E3A5F
+  LifeLineBorderColor #334155
+  ParticipantBorderColor #1E3A5F
+  ParticipantBackgroundColor #F8FAFC
+  ActorBorderColor #1E3A5F
+  ActorBackgroundColor #EBF2FA
+}
+
+actor "Free User\n(Flutter Mobile)" as User
+participant "FastAPI\nGateway" as API
+participant "Upstash\nRedis" as Redis
+database "Supabase\nPostgreSQL" as DB
+participant "PlanOrchestrator\n(Async)" as Orch
+participant "DietEngine\n(TF-IDF+SVD+XGB)" as Diet
+participant "FitnessEngine\n(FitnessDB)" as Fit
+participant "WellnessEngine\n(Habit Lib)" as Mind
+
+User -> API : POST /api/v1/plans/generate (Bearer JWT)
+API -> API : Verify JWT & RBAC role (free)
+API -> Redis : GET plan:{user_id}:{today}
+
+alt Cache Hit
+  Redis --> API : Cached DailyPlan JSON (< 50 ms)
+  API --> User : 200 OK (Plan ready < 0.2 s)
+else Cache Miss
+  API -> DB : Fetch ConstraintProfile + EveningCheckIn + WearableLog
+  DB --> API : 8 constraints + physiological context
+  API -> Orch : generate_plan_parallel(context)
+
+  par Concurrent 3-Pillar Execution (return_exceptions=True)
+    Orch -> Diet : run_diet_pipeline(constraints, budget, cycle)
+    Diet -> DB : SQL hard-filter (is_halal, no allergies, PKR cap)
+    DB --> Diet : Candidate Pakistani recipes
+    Diet -> Diet : In-memory TF-IDF + SVD (>=7d) + XGBoost Ranker
+    Diet --> Orch : 5 meals + recipes + PKR cost (~60 ms)
+  else
+    Orch -> Fit : run_fitness_pipeline(level, equipment, energy)
+    Fit -> DB : Filter exercises + bodyweight fallback + GIFs
+    DB --> Fit : Filtered exercises
+    Fit --> Orch : Workout schedule (sets, reps, rest, GIFs)
+  else
+    Orch -> Mind : run_wellness_pipeline(mood, energy, last_2d)
+    Mind -> DB : Select 2-3 non-repeating habits (5-10 min)
+    DB --> Mind : Validated habits
+    Mind --> Orch : Daily wellness habits
+  end
+
+  Orch --> API : Aggregated DailyPlan (total PKR <= budget)
+  API -> DB : INSERT daily_plans (status='delivered', badge='ai_free')
+  API -> Redis : SETEX plan:{user_id}:{today} 86400
+  API --> User : 200 OK DailyPlan JSON (~1.8 s <= 5 s SLA)
+end
+
+@enduml

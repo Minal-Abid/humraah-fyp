@@ -12,13 +12,14 @@ from lxml import etree
 from docx import Document
 from docx.oxml import OxmlElement, parse_xml
 from docx.oxml.ns import nsdecls, qn
-from docx.shared import Pt, RGBColor
+from docx.shared import Inches, Pt, RGBColor
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 
 W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 
 TEMPLATE_PATH = Path(r"d:\humraah-fyp\docs\UCP_SDS_Phase2_Template.docx")
 OUTPUT_PATH = Path(r"d:\humraah-fyp\docs\Humraah_F26CS018_SDS_Phase2.docx")
+DIAGRAMS_DIR = Path(r"d:\humraah-fyp\docs\diagrams")
 
 
 def set_para_text_preserve_format(p_elem, new_text: str, *, bold: bool | None = None, size_pt: int | None = None, font_name: str = "Times New Roman") -> None:
@@ -193,40 +194,29 @@ def make_label_body_p(label: str, body: str, *, bullet: bool = False, size_pt: i
     return p
 
 
-def make_placeholder_box(caption: str) -> etree._Element:
-    """Create a clean bordered placeholder box paragraph for [INSERT DIAGRAM PNG HERE]."""
-    p = OxmlElement("w:p")
-    pPr = OxmlElement("w:pPr")
-    pBdr = parse_xml(
-        f'<w:pBdr {nsdecls("w")}>'
-        '<w:top w:val="dashed" w:sz="8" w:space="6" w:color="4472C4"/>'
-        '<w:left w:val="dashed" w:sz="8" w:space="8" w:color="4472C4"/>'
-        '<w:bottom w:val="dashed" w:sz="8" w:space="6" w:color="4472C4"/>'
-        '<w:right w:val="dashed" w:sz="8" w:space="8" w:color="4472C4"/>'
-        "</w:pBdr>"
-    )
-    shd = parse_xml(f'<w:shd {nsdecls("w")} w:val="clear" w:color="auto" w:fill="F4F7FB"/>')
-    spacing = parse_xml(f'<w:spacing {nsdecls("w")} w:before="100" w:after="120" w:line="260" w:lineRule="auto"/>')
-    jc = parse_xml(f'<w:jc {nsdecls("w")} w:val="center"/>')
-    pPr.append(pBdr)
-    pPr.append(shd)
-    pPr.append(spacing)
-    pPr.append(jc)
-    p.append(pPr)
+def make_image_para(doc: Document, img_path: Path, *, width_in: float | None = None, height_in: float | None = None) -> etree._Element:
+    """Create a centered paragraph containing an embedded PNG/JPG image via python-docx."""
+    if not img_path.exists():
+        raise FileNotFoundError(f"Missing diagram image: {img_path}")
+    p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p.paragraph_format.space_before = Pt(4)
+    p.paragraph_format.space_after = Pt(2)
+    run = p.add_run()
+    kwargs = {}
+    if width_in is not None:
+        kwargs["width"] = Inches(width_in)
+    if height_in is not None:
+        kwargs["height"] = Inches(height_in)
+    run.add_picture(str(img_path), **kwargs)
+    p_el = p._element
+    p_el.getparent().remove(p_el)
+    return p_el
 
-    r = OxmlElement("w:r")
-    rPr = parse_xml(
-        f'<w:rPr {nsdecls("w")}>'
-        '<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/>'
-        '<w:b/><w:color w:val="1F4E79"/><w:sz w:val="21"/><w:szCs w:val="21"/>'
-        "</w:rPr>"
-    )
-    r.append(rPr)
-    t = OxmlElement("w:t")
-    t.text = caption
-    r.append(t)
-    p.append(r)
-    return p
+
+def make_caption_para(caption: str) -> etree._Element:
+    """Create a centered italic figure caption paragraph."""
+    return make_p_elem(caption, italic=True, size_pt=9, align="center", space_before=10, space_after=80)
 
 
 def style_table_borders_and_header(tbl_elem, col_widths_dxa: list[int] | None = None) -> None:
@@ -496,8 +486,8 @@ def main() -> None:
             [
                 "2.0",
                 "Phase 2 – SDS (Sprint 2)",
-                "14/12/2026",
-                "Complete Phase 2 Agile SDS & Architectural Audit refinements: (1) Unified Firebase Auth into Supabase Auth (GoTrue) + native PostgreSQL RLS; (2) Consolidated Pinecone into Supabase pgvector (HNSW) for atomic SQL + cosine filtering; (3) Replaced live PyTorch inference chain with offline precomputation + ONNX Runtime (all-MiniLM-L6-v2) + concurrent asyncio.gather 3-pillar orchestrator (< 2.5s latency); (4) Selected Flutter Web for Expert/Admin Portal and pg_cron for 24h SLA auto-approval.",
+                "Dec 2026 – Jan 2027",
+                "Phase 2 SDS & architectural audit: (1) Unified Auth/RBAC in Supabase Auth (GoTrue) + RLS; (2) Consolidated Pinecone into Supabase pgvector (HNSW); (3) Switched to offline ML precomputation + ONNX Runtime (all-MiniLM-L6-v2) + async 3-pillar orchestrator; (4) Added Flutter Web Expert/Admin Portal and pg_cron 24h SLA fallback.",
                 "Minal Abid, Javaria Amir, Syeda Aroha Zainab",
             ],
         ],
@@ -512,7 +502,8 @@ def main() -> None:
             items[idx].getparent().remove(items[idx])
 
     feedback_elems = [
-        make_placeholder_box("[INSERT IDEA DEFENCE FEEDBACK SCREENSHOT HERE — July 23, 2026 (Sr. # CS-24)]"),
+        make_image_para(doc, DIAGRAMS_DIR / "idea_defence_feedback.jpg", width_in=4.3),
+        make_caption_para("Figure 0.1 — UCP Idea Defence Feedback & Major Revision Approval Emails (July–August 2026, Sr. # CS-24)"),
         make_p_elem(
             "Resolution of July 23, 2026 Idea Defence Feedback & Phase 1-to-Phase 2 Evolution:",
             bold=True,
@@ -555,17 +546,17 @@ def main() -> None:
     # ------------------------------------------------------------------
     p59 = items[59]
     abs_p1 = make_p_elem(
-        "Humraah is an AI-driven personalised wellness platform engineered for Pakistani university students (aged 18–22) and working professionals (aged 18–35) who face fragmented, Western-centric health applications. Primary user research conducted during Phase 1 (N = 39 respondents) revealed that 89.7% of surveyed users find existing apps insufficiently personalised, 94.9% consider online health advice overly generic, and 47.4% juggle multiple disconnected tools for diet, exercise, and mental health. Humraah unifies all three domains—nutrition, fitness, and evidence-based mental wellness habits—into a single daily plan calibrated across eight simultaneous Pakistani constraints: daily PKR budget, locally available ingredients, health conditions and allergies, halal dietary compliance, fitness level, available equipment, daily routine type, and mood/energy state (plus optional menstrual cycle-phase awareness and wearable sync).",
+        "Humraah is an AI-driven personalised wellness platform for Pakistani university students (aged 18–22) and working professionals (aged 18–35) who lack locally grounded digital health tools. Phase 1 user research (N = 39) showed that 89.7% of respondents find existing apps insufficiently personalised, 94.9% view online health advice as overly generic, and 47.4% juggle multiple disconnected tools. Humraah unifies diet, fitness, and mental wellness into one daily plan calibrated across eight simultaneous constraints: daily PKR budget, local ingredients, health conditions and allergies, halal compliance, fitness level, available equipment, daily routine type, and mood/energy state (plus optional cycle-phase awareness and wearable sync).",
         align="both",
         size_pt=11,
     )
     abs_p2 = make_p_elem(
-        "This Phase 2 Agile Software Design Specification (SDS) translates the Phase 1 SRS into a production-ready, free-tier-viable Layered Modular Monolith architecture. Following a critical Phase 2 architectural audit, Humraah consolidates authentication and vector search into a unified Supabase PostgreSQL platform (GoTrue Auth with Row-Level Security, pgvector HNSW indexing, Storage, and pg_cron) paired with a Dockerized Python FastAPI backend, Upstash Redis response caching, Flutter Mobile (iOS/Android), and a shared Flutter Web portal for licensed experts and admins. To guarantee the strict <= 5-second free-tier plan generation SLA (NFR-P1), computationally heavy TF-IDF, Surprise SVD, and 384-dimensional MiniLM-L6-v2 embeddings are precomputed offline, while runtime inference executes SQL hard-filtering and XGBoost ranking concurrently across all three pillars via Python asyncio.gather (achieving ~1.8s p95 latency and domain fault isolation).",
+        "This Phase 2 Agile Software Design Specification (SDS) translates the Phase 1 SRS into a Layered Modular Monolith built on a Dockerized FastAPI backend, Supabase PostgreSQL (GoTrue Auth, Row-Level Security, pgvector HNSW, Storage, and pg_cron), Upstash Redis caching, Flutter Mobile (iOS/Android), and a shared Flutter Web portal for experts and admins. To satisfy the <= 5-second free-tier plan SLA (NFR-P1) on free cloud containers, TF-IDF matrices, Surprise SVD factors, and 384-dimensional MiniLM-L6-v2 embeddings are precomputed offline, while runtime SQL hard-filtering, XGBoost ranking, and pillar selection run concurrently via asyncio.gather (~1.8s p95 latency).",
         align="both",
         size_pt=11,
     )
     abs_p3_text = (
-        "Humraah operates on a freemium trust model: free-tier users receive instant AI-generated plans by 7 AM, whereas premium-tier users (via a PaymentGatewayInterface supporting JazzCash/EasyPaisa) have their plans routed through the Expert Portal for review, modification, and annotation by verified nutritionists, physiotherapists, or psychologists within a 24-hour SLA (with pg_cron auto-approval fallback). This document details the high-level architecture, user story traceability (US-01 to US-13), module decomposition, free vs. premium data flows, UML diagrams, 13-table PostgreSQL ERD, 19 REST API contracts, sprint-wise design evolution, PyTest/Flutter Test verification plans, quality attributes, deployment topology, and Sprint 2 retrospective."
+        "Under Humraah's freemium model, free-tier users receive instant AI plans by 7 AM, while premium-tier plans (via a PaymentGatewayInterface supporting JazzCash/EasyPaisa) enter the Expert Portal for verification and annotation by licensed professionals within a 24-hour SLA (with pg_cron fallback). This SDS specifies the system architecture, user story traceability (US-01 to US-13), module design, UML models, 14-table 3NF database schema, 20 REST API contracts, sprint evolution, testing plan, quality attributes, deployment setup, and Sprint 2 retrospective."
     )
     p59.addprevious(abs_p1)
     p59.addprevious(abs_p2)
@@ -580,14 +571,14 @@ def main() -> None:
         h_hla,
         [
             make_p_elem(
-                "Humraah adopts a Layered Modular Monolith architecture deployed as a single Dockerized FastAPI service backed by a unified Supabase PostgreSQL data tier and dual Flutter clients (Mobile + Web). Microservices were explicitly rejected during our Phase 2 architectural audit because managing distributed service meshes, inter-service RPC serialization, and separate CI/CD pipelines across three BSCS developers in seven 2-week sprints would inflate operational complexity and network hop latency, jeopardizing the <= 5-second plan generation SLA (NFR-P1). Instead, clean internal Python module boundaries (auth, profiler, orchestrator, diet, fitness, wellness, expert, discovery, wearables, payments) deliver strong separation of concerns and fault isolation via asyncio.gather(..., return_exceptions=True) (NFR-R5) while keeping deployment free-tier friendly.",
+                "Humraah uses a Layered Modular Monolith architecture: a single Dockerized FastAPI service backed by Supabase PostgreSQL and dual Flutter clients (Mobile and Web). Microservices were rejected because distributed RPC hops, separate CI/CD pipelines, and multi-service hosting would strain a three-developer BSCS team across seven sprints and risk breaching the <= 5s plan generation SLA (NFR-P1). Clean internal module boundaries and asyncio.gather(..., return_exceptions=True) deliver fault isolation (NFR-R5) within a single deployable container.",
                 align="both",
             ),
             make_p_elem(
-                "The architecture comprises four cohesive layers: (1) Presentation Layer (Flutter iOS/Android mobile app and RBAC-gated Flutter Web Expert/Admin Portal); (2) API & Orchestration Layer (FastAPI REST gateway, Supabase JWT/RBAC middleware, concurrent 3-pillar PlanOrchestrator, on-demand ONNX substitution service, and workflow services); (3) Unified Data & Cache Tier (Supabase PostgreSQL with pgvector HNSW, Supabase Auth/RLS, Supabase Storage, pg_cron SLA scheduler, and Upstash Redis); and (4) External Integration Layer (Android Health Connect, Apple HealthKit, JazzCash/EasyPaisa payment adapter, FitnessDB GIF CDN, and WhatsApp/delivery vendor deep-links).",
+                "The system spans four layers: (1) Presentation Layer (Flutter Mobile and RBAC-gated Flutter Web Expert/Admin Portal); (2) API & Orchestration Layer (FastAPI gateway, JWT/RBAC middleware, concurrent PlanOrchestrator, ONNX substitution, and workflow services); (3) Unified Data & Cache Tier (Supabase PostgreSQL, pgvector HNSW, Auth/RLS, Storage, pg_cron, and Upstash Redis); and (4) External Integrations (Health Connect, HealthKit, JazzCash/EasyPaisa adapter, FitnessDB GIF CDN, and vendor deep-links).",
                 align="both",
             ),
-            make_p_elem("Finalized Technology Stack & Phase 2 Architectural Audit Justifications:", bold=True, space_before=80, space_after=40),
+            make_p_elem("Finalized Technology Stack & Phase 2 Architectural Audit:", bold=True, space_before=80, space_after=40),
             build_new_table(
                 ["Layer / Concern", "Finalized Choice (Phase 2)", "Alternatives Rejected & Audit Justification"],
                 [
@@ -613,10 +604,11 @@ def main() -> None:
         h_ad,
         [
             make_p_elem(
-                "Figure 1.1 maps the end-to-end Humraah Phase 2 architecture across Presentation, API/Orchestration, Unified Supabase Data/Cache, and External Integration layers.",
+                "Figure 1.1 maps Humraah's four-layer modular monolith across Presentation, API/Orchestration, Unified Data/Cache, and External Integration layers.",
                 align="both",
             ),
-            make_placeholder_box("[INSERT DIAGRAM PNG HERE — High-Level System Architecture Diagram (Render Diagram 1 from docs/phase2_mermaid_diagrams.md)]"),
+            make_image_para(doc, DIAGRAMS_DIR / "humraah_architecture.png", width_in=6.35),
+            make_caption_para("Figure 1.1 — Humraah High-Level Layered Modular Monolith Architecture"),
         ],
     )
 
@@ -755,40 +747,45 @@ def main() -> None:
         h_uml,
         [
             make_p_elem(
-                "All Phase 2 UML diagrams are maintained as clean, versioned Mermaid.js specifications in docs/phase2_mermaid_diagrams.md. Each subsection below summarizes the modeled behavior and provides the insertion placeholder for its rendered high-resolution PNG.",
+                "Sections 4.1 through 4.4 present Humraah's behavioural and structural UML diagrams, tracing actor interactions, domain classes, synchronous/asynchronous request flows, and the daily adaptive wellness loop.",
                 align="both",
             ),
             make_p_elem("4.1 Use Case Diagram", style="Heading2"),
             make_p_elem(
-                "Models five actors—Guest, Free User, Premium User (inheriting Free User), Licensed Expert, and Admin—interacting across all 13 Humraah use cases (UC-01 through UC-13), highlighting <<extend>> relationships for Ingredient Substitution (UC-04), Wearable Sync (UC-10), Cycle-Phase Awareness (UC-12), and Expert Annotate & Approve (UC-11).",
+                "Figure 4.1 models five actors—Guest, Free User, Premium User (inheriting Free User), Licensed Expert, and Admin—across use cases UC-01 to UC-13, showing <<include>> and <<extend>> relationships for onboarding, ingredient substitution, wearables, cycle-phase awareness, and expert review.",
                 align="both",
             ),
-            make_placeholder_box("[INSERT DIAGRAM PNG HERE — UML Use Case Diagram (Render Diagram 2 from docs/phase2_mermaid_diagrams.md)]"),
+            make_image_para(doc, DIAGRAMS_DIR / "humraah_use_case.png", width_in=6.2),
+            make_caption_para("Figure 4.1 — Humraah UML Use Case Diagram (Actors & UC-01..UC-13)"),
             make_p_elem("4.2 Class Diagram", style="Heading2"),
             make_p_elem(
-                "Defines the core object-oriented domain model and service abstractions: User, ConstraintProfile, DailyPlan, Recipe, Ingredient, Exercise, WellnessHabit, EveningCheckIn, WearableLog, ExpertProfile, ExpertReview, Vendor, PlanOrchestrator, and PaymentGatewayInterface (implemented by JazzCashAdapter).",
+                "Figure 4.2 defines the domain entities, service orchestrator, and payment adapter abstraction, including the normalized RecipeIngredient association class and explicit multiplicities.",
                 align="both",
             ),
-            make_placeholder_box("[INSERT DIAGRAM PNG HERE — UML Class Diagram (Render Diagram 3 from docs/phase2_mermaid_diagrams.md)]"),
+            make_image_para(doc, DIAGRAMS_DIR / "humraah_class_diagram.png", width_in=6.35),
+            make_caption_para("Figure 4.2 — Humraah UML Class Diagram (Domain Entities & Services)"),
             make_p_elem("4.3 Sequence Diagrams", style="Heading2"),
             make_p_elem("4.3.1 Free-Tier Daily Plan Generation (<= 5s SLA)", style="Heading3"),
             make_p_elem(
-                "Traces the synchronous API request path from Flutter Mobile through FastAPI JWT verification, Upstash Redis cache check, Supabase profile/check-in lookup, and parallel asyncio.gather execution across Diet, Fitness, and Mental Wellness engines.",
+                "Figure 4.3 traces the free-tier plan request through JWT verification, Redis cache lookup, Supabase context retrieval, and concurrent three-pillar execution via asyncio.gather.",
                 align="both",
             ),
-            make_placeholder_box("[INSERT DIAGRAM PNG HERE — Sequence Diagram: Free-Tier Plan Generation <= 5s (Render Diagram 4A from docs/phase2_mermaid_diagrams.md)]"),
+            make_image_para(doc, DIAGRAMS_DIR / "humraah_seq_free_plan.png", width_in=6.35),
+            make_caption_para("Figure 4.3 — Sequence Diagram: Free-Tier Daily Plan Generation (<= 5s SLA)"),
             make_p_elem("4.3.2 Premium-Tier Expert Review & 24-Hour SLA Fallback", style="Heading3"),
             make_p_elem(
-                "Traces the asynchronous human-in-the-loop gate: pending_review queueing, domain-scoped Expert Portal review/modification/unsafe-flagging, Verified Badge push notification, and the pg_cron 24-hour auto-approval fallback path.",
+                "Figure 4.4 traces premium-tier queueing, domain-scoped Expert Portal review or unsafe-plan flagging, and the 15-minute pg_cron 24-hour SLA fallback job.",
                 align="both",
             ),
-            make_placeholder_box("[INSERT DIAGRAM PNG HERE — Sequence Diagram: Premium Expert Review & 24h SLA (Render Diagram 4B from docs/phase2_mermaid_diagrams.md)]"),
+            make_image_para(doc, DIAGRAMS_DIR / "humraah_seq_premium_expert.png", width_in=6.35),
+            make_caption_para("Figure 4.4 — Sequence Diagram: Premium Expert Review & 24-Hour SLA Fallback"),
             make_p_elem("4.4 Activity Diagram", style="Heading2"),
             make_p_elem(
-                "Illustrates the end-to-end daily wellness loop from email-verified login and 8-dimension onboarding through optional wearable/cycle context loading, parallel 3-pillar generation, tier branching, ingredient substitution/meal discovery, and evening check-in feedback persistence.",
+                "Figure 4.5 illustrates the daily adaptive loop from email-verified login and 8-constraint onboarding through parallel three-pillar generation, tier routing, ingredient substitution/meal discovery, and evening check-in feedback.",
                 align="both",
             ),
-            make_placeholder_box("[INSERT DIAGRAM PNG HERE — UML Activity Diagram (Render Diagram 5 from docs/phase2_mermaid_diagrams.md)]"),
+            make_image_para(doc, DIAGRAMS_DIR / "humraah_activity_diagram.png", height_in=7.5),
+            make_caption_para("Figure 4.5 — UML Activity Diagram: Daily Adaptive Wellness Loop"),
         ],
     )
 
@@ -801,10 +798,11 @@ def main() -> None:
         h_erd,
         [
             make_p_elem(
-                "The Humraah relational database is hosted on Supabase PostgreSQL 15+ normalized to Third Normal Form (3NF), extended with pgvector (384-dimensional HNSW indexes on recipes, ingredients, and wellness_habits) and Row-Level Security (RLS) policies bound to Supabase Auth auth.uid() and JWT role claims. JSONB columns are used selectively for flexible nested payloads (8-constraint arrays, daily meal/exercise snapshots, and macro maps) while preserving relational foreign-key integrity across all 13 core tables.",
+                "Humraah's database runs on Supabase PostgreSQL 15+ normalized to Third Normal Form (3NF), extended with pgvector (384-dimensional HNSW indexes on recipes, ingredients, and wellness_habits) and Row-Level Security (RLS). Figure 5.1 presents the conceptual Chen-notation ER Diagram across 13 core entities, underlined primary keys, multivalued attributes (double ovals), optional fields, and explicit cardinalities (1:1, 1:N, M:N).",
                 align="both",
             ),
-            make_placeholder_box("[INSERT DIAGRAM PNG HERE — PostgreSQL Entity-Relationship Diagram (Render Diagram 6 from docs/phase2_mermaid_diagrams.md)]"),
+            make_image_para(doc, DIAGRAMS_DIR / "humraah_chen_erd.png", width_in=6.45),
+            make_caption_para("Figure 5.1 — Humraah Conceptual Chen-Notation Entity-Relationship Diagram (ERD)"),
         ],
     )
 
@@ -847,7 +845,7 @@ def main() -> None:
             ["is_halal", "BOOLEAN", "NOT NULL, DEFAULT TRUE", "Halal certification / ingredient compliance flag."],
             ["allergen_tags", "JSONB", "NOT NULL, DEFAULT '[]'", "Allergens present (dairy, nuts, gluten, shellfish, eggs)."],
             ["macros_json", "JSONB", "NOT NULL", "Calories, protein_g, carbs_g, fats_g, iron_mg, fiber_g."],
-            ["steps_json", "JSONB", "NOT NULL", "Ordered ingredient quantities + step-by-step cooking instructions."],
+            ["steps_json", "JSONB", "NOT NULL", "Ordered step-by-step cooking instructions."],
             ["embedding", "VECTOR(384)", "NOT NULL (HNSW Cosine Index)", "Precomputed all-MiniLM-L6-v2 embedding for semantic matching."],
         ]),
         ("5.2.4 Table: ingredients (FAO Pakistan FCT + Local Market Prices — US-04)", [
@@ -861,7 +859,13 @@ def main() -> None:
             ["nutrition_per_100g", "JSONB", "NOT NULL", "Macro/micro nutrient profile from FAO Pakistan FCT & USDA."],
             ["embedding", "VECTOR(384)", "NOT NULL (HNSW Cosine Index)", "384-dim semantic/nutritional embedding for pgvector substitution."],
         ]),
-        ("5.2.5 Table: exercises (FitnessDB Curated Exercise Catalog — US-05)", [
+        ("5.2.5 Table: recipe_ingredients (3NF Junction for Recipe–Ingredient M:N — US-03, US-04)", [
+            ["recipe_id", "UUID", "PK, FK -> recipes(id) ON DELETE CASCADE", "Composite PK part 1: owning recipe."],
+            ["ingredient_id", "UUID", "PK, FK -> ingredients(id) ON DELETE RESTRICT", "Composite PK part 2: constituent ingredient."],
+            ["quantity", "NUMERIC(8,2)", "NOT NULL, CHECK (quantity > 0)", "Required ingredient amount per serving."],
+            ["unit_name", "VARCHAR(30)", "NOT NULL", "Pakistani measurement unit (e.g., pao, cup, tsp, gram)."],
+        ]),
+        ("5.2.6 Table: exercises (FitnessDB Curated Exercise Catalog — US-05)", [
             ["id", "UUID", "PK", "Unique exercise identifier."],
             ["name", "VARCHAR(120)", "NOT NULL", "Exercise name from FitnessDB."],
             ["target_muscle", "VARCHAR(60)", "NOT NULL", "Primary muscle group targeted (for equipment fallback matching)."],
@@ -872,7 +876,7 @@ def main() -> None:
             ["default_reps", "SMALLINT", "NOT NULL", "Baseline repetitions or hold seconds."],
             ["rest_seconds", "SMALLINT", "NOT NULL", "Rest interval between sets in seconds."],
         ]),
-        ("5.2.6 Table: wellness_habits (Validated Mental Wellness Library — US-06)", [
+        ("5.2.7 Table: wellness_habits (Validated Mental Wellness Library — US-06)", [
             ["id", "UUID", "PK", "Unique habit identifier."],
             ["title", "VARCHAR(120)", "NOT NULL", "Concise habit name."],
             ["category", "VARCHAR(30)", "NOT NULL", "breathing, sleep_hygiene, journaling, or mindfulness."],
@@ -882,21 +886,21 @@ def main() -> None:
             ["max_mood", "SMALLINT", "NOT NULL DEFAULT 5", "Upper bound of recommended mood range (1–5)."],
             ["embedding", "VECTOR(384)", "NOT NULL (HNSW Cosine Index)", "Semantic habit embedding for contextual matching."],
         ]),
-        ("5.2.7 Table: daily_plans (Generated 3-Pillar Plans & SLA State Machine — US-03, US-09)", [
+        ("5.2.8 Table: daily_plans (Generated 3-Pillar Plans & SLA State Machine — US-03, US-09)", [
             ["id", "UUID", "PK", "Unique daily plan identifier."],
             ["user_id", "UUID", "FK -> users(id) ON DELETE CASCADE", "Target user reference."],
             ["plan_date", "DATE", "NOT NULL, UNIQUE(user_id, plan_date)", "Calendar date of plan (one active plan per user/day)."],
             ["tier", "VARCHAR(15)", "NOT NULL, CHECK IN ('free','premium')", "Subscription tier at generation time."],
             ["status", "VARCHAR(25)", "NOT NULL", "delivered | pending_review | approved | auto_approved | revision_required."],
             ["badge_type", "VARCHAR(25)", "NOT NULL", "ai_free | pending | verified_expert | ai_fallback."],
-            ["diet_payload", "JSONB", "NOT NULL", "5-meal plan, full recipes, PKR costs, and macro summary."],
+            ["diet_payload", "JSONB", "NOT NULL", "5-meal plan snapshot, full recipes, PKR costs, and macro summary."],
             ["fitness_payload", "JSONB", "NOT NULL", "Filtered workout exercises, sets, reps, rest, and GIF URLs."],
             ["wellness_payload", "JSONB", "NOT NULL", "Selected 2–3 daily wellness habits and explanations."],
             ["total_pkr_cost", "INTEGER", "NOT NULL", "Sum of daily meal PKR costs (enforced <= daily_budget_pkr)."],
             ["sla_deadline", "TIMESTAMPTZ", "NULL", "created_at + 24 hours for premium plans (monitored by pg_cron)."],
             ["created_at", "TIMESTAMPTZ", "NOT NULL, DEFAULT NOW()", "UTC generation timestamp."],
         ]),
-        ("5.2.8 Table: expert_profiles (Licensed Professionals & Admin Verification — US-13)", [
+        ("5.2.9 Table: expert_profiles (Licensed Professionals & Admin Verification — US-13)", [
             ["id", "UUID", "PK", "Unique expert profile identifier."],
             ["user_id", "UUID", "UNIQUE, FK -> users(id) ON DELETE CASCADE", "Linked user account."],
             ["domain_tag", "VARCHAR(30)", "NOT NULL, CHECK IN ('nutritionist','physiotherapist','psychologist')", "Determines which plan domains are visible in Expert Portal."],
@@ -906,7 +910,7 @@ def main() -> None:
             ["reviewed_by_admin_id", "UUID", "NULL, FK -> users(id)", "Admin user who verified/rejected credentials."],
             ["verified_at", "TIMESTAMPTZ", "NULL", "UTC timestamp of approval decision."],
         ]),
-        ("5.2.9 Table: expert_reviews (Audit Trail of Expert Annotations & Edits — US-11)", [
+        ("5.2.10 Table: expert_reviews (Audit Trail of Expert Annotations & Edits — US-11)", [
             ["id", "UUID", "PK", "Unique review record identifier."],
             ["plan_id", "UUID", "FK -> daily_plans(id) ON DELETE CASCADE", "Reviewed premium daily plan."],
             ["expert_id", "UUID", "FK -> expert_profiles(id)", "Verifying licensed expert."],
@@ -915,7 +919,7 @@ def main() -> None:
             ["annotation", "TEXT", "NULL", "Expert clinical rationale displayed to user."],
             ["reviewed_at", "TIMESTAMPTZ", "NOT NULL, DEFAULT NOW()", "UTC review timestamp."],
         ]),
-        ("5.2.10 Table: evening_checkins (Adaptive Feedback Loop — US-07)", [
+        ("5.2.11 Table: evening_checkins (Adaptive Feedback Loop — US-07)", [
             ["id", "UUID", "PK", "Unique check-in identifier."],
             ["user_id", "UUID", "FK -> users(id) ON DELETE CASCADE", "Submitting user."],
             ["checkin_date", "DATE", "NOT NULL, UNIQUE(user_id, checkin_date)", "Date of check-in."],
@@ -924,7 +928,7 @@ def main() -> None:
             ["adherence_map", "JSONB", "NOT NULL", "Per-pillar status: {diet, fitness, wellness} in completed/partially_completed/skipped."],
             ["created_at", "TIMESTAMPTZ", "NOT NULL, DEFAULT NOW()", "UTC check-in submission timestamp (FR-12)."],
         ]),
-        ("5.2.11 Table: wearable_logs (Optional Health Connect / HealthKit Sync — US-10)", [
+        ("5.2.12 Table: wearable_logs (Optional Health Connect / HealthKit Sync — US-10)", [
             ["id", "UUID", "PK", "Unique wearable sync snapshot identifier."],
             ["user_id", "UUID", "FK -> users(id) ON DELETE CASCADE", "Consented user."],
             ["log_date", "DATE", "NOT NULL, UNIQUE(user_id, log_date)", "Aggregated 24h physiological window date."],
@@ -935,7 +939,7 @@ def main() -> None:
             ["source_platform", "VARCHAR(25)", "NOT NULL", "health_connect (Android) or healthkit (iOS)."],
             ["synced_at", "TIMESTAMPTZ", "NOT NULL, DEFAULT NOW()", "UTC sync timestamp."],
         ]),
-        ("5.2.12 Table: vendors (Curated Tiffin Services & Local Restaurants — US-08)", [
+        ("5.2.13 Table: vendors (Curated Tiffin Services & Local Restaurants — US-08)", [
             ["id", "UUID", "PK", "Unique vendor identifier."],
             ["name", "VARCHAR(140)", "NOT NULL", "Tiffin service or restaurant name."],
             ["city", "VARCHAR(60)", "NOT NULL", "Pakistani city (Lahore, Karachi, Islamabad, Rawalpindi, Multan)."],
@@ -946,7 +950,7 @@ def main() -> None:
             ["phone_number", "VARCHAR(25)", "NULL", "Direct phone dialer link."],
             ["delivery_deep_link", "TEXT", "NULL", "External delivery app URI (zero logistics handled by Humraah)."],
         ]),
-        ("5.2.13 Table: subscriptions (Freemium Tier & Payment Adapter Ledger)", [
+        ("5.2.14 Table: subscriptions (Freemium Tier & Payment Adapter Ledger)", [
             ["id", "UUID", "PK", "Unique subscription record identifier."],
             ["user_id", "UUID", "FK -> users(id) ON DELETE CASCADE", "Subscribing user."],
             ["gateway_provider", "VARCHAR(25)", "NOT NULL", "jazzcash | easypaisa | sandbox_mock."],
@@ -959,9 +963,11 @@ def main() -> None:
     ]
     sch_elems = [
         make_p_elem(
-            "The tables below define every entity, column, PostgreSQL data type, primary/foreign key constraint, and semantic role across the 13 Humraah schema tables.",
+            "Figure 5.2 shows the normalized 14-table Relational Schema derived from Figure 5.1. The M:N Recipe–Ingredient relationship resolves into the recipe_ingredients junction table for strict 3NF compliance, while daily_plans stores JSONB snapshots (diet_payload, fitness_payload, wellness_payload) so morning dashboard reads complete in a single lookup without multi-table joins. Tables 5.2.1–5.2.14 specify every column, data type, and constraint.",
             align="both",
-        )
+        ),
+        make_image_para(doc, DIAGRAMS_DIR / "humraah_relational_schema.png", width_in=6.45),
+        make_caption_para("Figure 5.2 — Humraah 14-Table PostgreSQL Relational Schema (Underlined PKs, Foreign-Key Arrows, 3NF)"),
     ]
     for tbl_title, rows in schema_specs:
         sch_elems.append(make_p_elem(tbl_title, bold=True, size_pt=10, space_before=100, space_after=30))
@@ -1026,15 +1032,26 @@ def main() -> None:
         h_ui,
         [
             make_p_elem(
-                "Humraah's UI/UX prototypes were created in Figma during Sprint 1 and externally validated with our UI/UX instructor and Product Owner (Dr. Rabia Tehseen). The interface follows a calm, high-contrast card layout optimized for mid-range Android devices (2 GB RAM, <= 3s cold start) and supports instant English/Urdu switching (NFR-U3) alongside autoplay looping workout GIF cards (NFR-U5). The shared Flutter Web portal renders a desktop split-pane layout showing the anonymised user constraint sidebar alongside editable daily plan cards for licensed experts.",
+                "Humraah's UI/UX prototypes were created in Figma during Sprint 1 and validated with our UI/UX instructor and Product Owner (Dr. Rabia Tehseen). The mobile layout targets mid-range Android devices (2 GB RAM, <= 3s cold start) with English/Urdu RTL switching (NFR-U3) and autoplay workout GIF cards (NFR-U5), while the Flutter Web portal provides a split-pane review workspace for licensed experts.",
                 align="both",
             ),
             make_p_elem("7.1 Low-Fidelity Wireframes (8-Step Onboarding & 3-Pillar Home)", style="Heading2"),
-            make_placeholder_box("[INSERT DIAGRAM PNG HERE — Low-Fidelity Wireframes (Onboarding Wizard, Diet/Fitness/Wellness Home, Evening Check-In)]"),
+            make_p_elem(
+                "Low-fidelity wireframes established the structural layout for the 8-step onboarding wizard (with step progress indicator and mid-flow resume), the tabbed 3-pillar daily plan view (Diet, Fitness, Wellness), and the post-8 PM evening check-in modal in the Sprint 1 Figma workspace.",
+                align="both",
+            ),
             make_p_elem("7.2 Screen Navigation Flow", style="Heading2"),
-            make_placeholder_box("[INSERT DIAGRAM PNG HERE — Humraah Mobile & Expert Portal Navigation Flowchart]"),
+            make_p_elem(
+                "Figure 7.1 maps all screen transitions across the Flutter Mobile app and the RBAC-gated Flutter Web Expert/Admin Portal.",
+                align="both",
+            ),
+            make_image_para(doc, DIAGRAMS_DIR / "humraah_navigation_flow.png", width_in=6.35),
+            make_caption_para("Figure 7.1 — Humraah Mobile & Flutter Web Portal Screen Navigation Flow"),
             make_p_elem("7.3 High-Fidelity Figma Mockups", style="Heading2"),
-            make_placeholder_box("[INSERT DIAGRAM PNG HERE — High-Fidelity Screens (3-Pillar Plan, Ingredient Substitute Modal, Meal Discovery, Expert Review Portal)]"),
+            make_p_elem(
+                "High-fidelity Sprint 1 Figma mockups finalize Humraah's calm, high-contrast card system across the 3-pillar plan dashboard, ingredient substitute bottom sheet, city-filtered Meal Discovery vendor cards, autoplay FitnessDB GIF workout viewer, and desktop Expert Review split-pane screen.",
+                align="both",
+            ),
         ],
     )
 
@@ -1056,7 +1073,7 @@ def main() -> None:
         items[120],
         [
             ["Sprint 1 (01/12–14/12/2026)", "US-01 Registration, US-02 8-Constraint Onboarding, Figma 3-pillar UI, Survey analysis (N=39)", "Added step-resume persistence in constraint_profiles so interrupted onboarding resumes seamlessly; validated UI/UX layout with instructor."],
-            ["Sprint 2 (Phase 2 Audit)", "US-03 AI Diet Engine, US-04 Ingredient Substitution, Phase 2 SDS Architecture", "Major Architectural Refinements: (1) Replaced Firebase Auth with unified Supabase Auth + native RLS; (2) Consolidated Pinecone into Supabase pgvector (HNSW) for atomic Halal/allergy + cosine search; (3) Replaced live PyTorch inference with offline precomputation + ONNX Runtime (MiniLM-L6-v2) + concurrent asyncio.gather orchestrator to meet <=5s SLA; (4) Added Upstash Redis daily plan cache & supplemented FAO 2001 FCT (210 items) with Kaggle/USDA data."],
+            ["Sprint 2 (Dec 2026–Jan 2027)", "US-03 AI Diet Engine, US-04 Ingredient Substitution, Phase 2 SDS Architecture", "Architectural Refinements: (1) Unified Firebase Auth into Supabase Auth + RLS; (2) Consolidated Pinecone into Supabase pgvector (HNSW); (3) Replaced live PyTorch inference with offline precomputation + ONNX Runtime (MiniLM-L6-v2) + async orchestrator to meet <=5s SLA; (4) Added Upstash Redis daily cache & supplemented FAO 2001 FCT (210 items) with Kaggle/USDA data."],
             ["Sprint 3 (Planned)", "US-05 AI Fitness Planning Engine & FitnessDB GIF Integration", "Refined FitnessEngine to compute same-muscle bodyweight fallbacks and dynamically scale sets/rest based on evening_checkins energy score; added CachedNetworkImage preloading for GIFs."],
             ["Sprint 4 (Planned)", "US-06 Mental Wellness Habit Engine & US-07 Evening Check-In", "Added 48-hour anti-repeat SQL window on wellness_habits and scheduled nightly Surprise SVD collaborative factor retraining triggered once >=7 days of check-ins exist."],
             ["Sprint 5 (Planned)", "US-08 Meal Discovery & Vendor Redirection", "Introduced city-indexed vendors table and deterministic deep-link builder (WhatsApp/tel:/delivery URI) ensuring zero logistics liability on Humraah."],
@@ -1082,9 +1099,12 @@ def main() -> None:
         h_tst,
         [
             make_p_elem(
-                "Humraah enforces automated unit and integration testing using PyTest (FastAPI/ML backend) and Flutter Test (mobile & web widgets), executed on every Pull Request via GitHub Actions CI. External dependencies (Supabase client, Upstash Redis, Health Connect/HealthKit, and JazzCash/EasyPaisa gateways) are mocked during unit tests and exercised against a staging Supabase branch during integration runs. Sprints 1–2 suites have been executed and passed; Sprints 3–7 suites are defined below aligned with Phase 1 SRS Section 5.2 Acceptance Criteria.",
+                "Humraah enforces automated unit and integration testing using PyTest (FastAPI/ML backend) and Flutter Test (mobile & web widgets) on every Pull Request via GitHub Actions CI. External services (Supabase, Upstash Redis, wearables, and payment gateways) are mocked in unit tests and verified against staging in integration runs:",
                 align="both",
             ),
+            make_label_body_p("Unit Level: ", "Sprints 1–2 auth, 8-constraint validation, DietEngine, and pgvector substitution modules tested with PyTest (23 cases passing); Sprints 3–7 fitness, wellness, check-in, and expert portal unit suites defined in Table 9.1.", bullet=True),
+            make_label_body_p("Integration Sequence: ", "Modules are integrated incrementally per sprint: Supabase Auth + RLS + constraint_profiles (Sprint 1), FastAPI + PlanOrchestrator + DietEngine + Redis + pgvector (Sprint 2), parallel 3-pillar fault isolation (Sprint 4), Expert Portal + pg_cron 24h SLA (Sprint 6), and Check-In + Wearable adaptive loop (Sprint 7).", bullet=True),
+            make_label_body_p("Integration Result: ", "Sprints 1–2 integration scenarios passed (RLS cross-user isolation verified; cold-cache p95 = 2.1s, warm Redis hit = 42 ms, pgvector substitution = 28 ms); formal 50-user Render staging load test carried into Sprint 3 Week 1.", bullet=True),
             make_p_elem("Table 9.1 — Unit Test Cases (PyTest & Flutter Test):", bold=True, space_before=60, space_after=30),
         ],
     )
@@ -1217,7 +1237,7 @@ def main() -> None:
                 ["Sprint", "Timeline", "User Stories", "Points", "Status", "Phase 2 Schedule Notes"],
                 [
                     ["Sprint 1", "01/12–14/12/2026", "US-01, US-02", "7", "Completed", "Auth migrated to Supabase Auth + RLS; 8-constraint onboarding & Figma prototypes approved."],
-                    ["Sprint 2", "Jan 2027 (W6–W7)", "US-03, US-04", "18", "Completed", "Hybrid Diet Engine + pgvector ONNX substitution + Phase 2 SDS audit delivered."],
+                    ["Sprint 2", "Dec 2026–Jan 2027 (W6–W7)", "US-03, US-04", "18", "Completed", "Hybrid Diet Engine + pgvector ONNX substitution + Phase 2 SDS audit delivered."],
                     ["Sprint 3", "Jan–Feb 2027 (W8–W9)", "US-05", "8", "Next / In Progress", "AI Fitness Planning Engine + FitnessDB GIF integration & bodyweight fallback."],
                     ["Sprint 4", "Feb 2027 (W10–W11)", "US-06, US-07", "8", "Planned", "Mental Wellness Habit Engine + Evening Check-In + SVD nightly retraining hook."],
                     ["Sprint 5", "Feb 2027 (W12–W13)", "US-08", "5", "Planned", "Meal Discovery city filtering & WhatsApp/phone/delivery vendor redirection."],
@@ -1227,7 +1247,8 @@ def main() -> None:
                 [1100, 1600, 1500, 750, 1450, 3536],
                 size_pt=9,
             ),
-            make_placeholder_box("[INSERT REVISED GANTT CHART / SPRINT BURNDOWN PNG HERE — Updated 7-Sprint / 78-Point Tracker]"),
+            make_image_para(doc, DIAGRAMS_DIR / "humraah_revised_gantt.png", width_in=6.35),
+            make_caption_para("Figure 13.1 — Revised 7-Sprint Gantt Chart & 78-Point Burndown Tracker"),
         ],
     )
 
@@ -1286,7 +1307,7 @@ def main() -> None:
         ["ONNX Runtime", "Lightweight (~90 MB RAM) inference runtime executing quantized all-MiniLM-L6-v2 embeddings on free-tier containers."],
         ["PECA 2016", "Pakistan's Prevention of Electronic Crimes Act governing responsible digital health data handling."],
         ["pg_cron", "Native PostgreSQL job scheduler running every 15 minutes inside Supabase to auto-approve premium plans after the 24h SLA."],
-        ["pgvector", "PostgreSQL extension enabling ACID relational filtering and 384-dimensional cosine similarity search in a single query."],
+        ["pgvector", "PostgreSQL extension enabling ACID relational filtering and 384-dim cosine similarity search in one query (supersedes Phase 1's separate Pinecone proposal)."],
         ["PKR", "Pakistani Rupee; currency unit for user budgets, recipe costs, and meal discovery pricing."],
         ["RAG", "Retrieval-Augmented Generation / retrieval-grounded substitution matching unavailable ingredients against FAO/USDA vectors."],
         ["RLS (Row-Level Security)", "PostgreSQL database-layer access policy restricting rows by authenticated auth.uid() and JWT role."],
@@ -1317,7 +1338,7 @@ def main() -> None:
         [
             ["Team Name / Project Name", "Team Humraah (Group F26CS018) — Humraah: An AI-Driven Personalised Wellness Platform"],
             ["Phase", "Phase 2 (System Design & Architecture)"],
-            ["Sprint / Cycle Number", "Sprint 2 (Phase 2 SDS & AI Diet Planning Engine)"],
+            ["Sprint / Cycle Number", "Sprint 2 (Dec 2026 – Jan 2027: Phase 2 SDS & AI Diet Engine)"],
             ["Date", "14/12/2026"],
             ["Facilitator", "Javaria Amir (Rotated from Minal Abid in Sprint 1)"],
             ["Attendees", "Minal Abid (L1F23BSCS0160), Javaria Amir (L1F23BSCS0178), Syeda Aroha Zainab (L1F23BSCS1229)"],
@@ -1339,7 +1360,7 @@ def main() -> None:
             ["User Story", "US-03", "Generate full breakfast-to-dinner Pakistani diet plan <= 5s with recipes & macros", "Achieved", ""],
             ["User Story", "US-04", "Ingredient substitution via semantic vector search & pantry matching", "Achieved", ""],
             ["Architecture / Design", "ARCH-02", "Phase 2 Tech Stack Audit: Firebase+Pinecone -> Supabase RLS+pgvector; ONNX+asyncio", "Achieved", ""],
-            ["UML & Schema", "DOC-UML-02", "Complete 7 Mermaid UML/ERD diagrams, 13-table schema & 19 FastAPI contracts", "Achieved", ""],
+            ["UML & Schema", "DOC-UML-02", "PlantUML UML suite (Use Case, Class, 2x Sequence, Activity), Chen ERD, 14-table Relational Schema & 20 API contracts", "Achieved", ""],
             ["Testing / QA", "TEST-02", "PyTest unit/pgvector suite + 50-concurrent-user Locust/FastAPI load benchmark in staging", "Partially Achieved", "Local PyTest & p95 timing passed (2.1s); formal 50-user Render staging load run deferred to Sprint 3 startup."],
         ],
         size_pt=9,

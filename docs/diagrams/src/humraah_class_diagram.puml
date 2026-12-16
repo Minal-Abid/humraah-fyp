@@ -1,0 +1,218 @@
+@startuml
+title Humraah (F26CS018) — UML Class Diagram
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam defaultFontName "Arial"
+skinparam defaultFontSize 10
+skinparam classAttributeIconSize 0
+skinparam class {
+  BackgroundColor #FFFFFF
+  HeaderBackgroundColor #EBF2FA
+  BorderColor #1E3A5F
+  ArrowColor #334155
+}
+
+class User {
+  +id : UUID
+  +email : String
+  +fullName : String
+  +role : String
+  +emailVerified : Boolean
+  +languagePref : String
+  +createdAt : DateTime
+  +register(email, password) : User
+  +updateLanguage(lang) : void
+}
+
+class ConstraintProfile {
+  +id : UUID
+  +userId : UUID
+  +version : Int
+  +dailyBudgetPkr : Int
+  +localIngredients : List<String>
+  +healthConditions : List<String>
+  +allergies : List<String>
+  +isHalal : Boolean
+  +fitnessLevel : String
+  +equipment : List<String>
+  +routineType : String
+  +baselineEnergy : Int
+  +baselineMood : Int
+  +cycleModeEnabled : Boolean
+  +cyclePhase : String
+  +validateAll8Constraints() : List<String>
+}
+
+class DailyPlan {
+  +id : UUID
+  +userId : UUID
+  +planDate : Date
+  +tier : String
+  +status : String
+  +badgeType : String
+  +dietPayload : JSONB
+  +fitnessPayload : JSONB
+  +wellnessPayload : JSONB
+  +totalPkrCost : Int
+  +slaDeadline : DateTime
+  +isLocked() : Boolean
+  +markAutoApproved() : void
+}
+
+class Recipe {
+  +id : UUID
+  +title : String
+  +mealSlot : String
+  +estimatedPkr : Int
+  +prepTimeMins : Int
+  +isHalal : Boolean
+  +allergenTags : List<String>
+  +macrosJson : JSONB
+  +embedding : Vector384
+}
+
+class RecipeIngredient {
+  +recipeId : UUID
+  +ingredientId : UUID
+  +quantity : Float
+  +unitName : String
+}
+
+class Ingredient {
+  +id : UUID
+  +localName : String
+  +englishName : String
+  +unitName : String
+  +costPerUnitPkr : Float
+  +isHalal : Boolean
+  +allergenTags : List<String>
+  +nutritionPer100g : JSONB
+  +embedding : Vector384
+}
+
+class Exercise {
+  +id : UUID
+  +name : String
+  +targetMuscle : String
+  +difficultyLevel : String
+  +requiredEquipment : String
+  +gifUrl : String
+  +defaultSets : Int
+  +defaultReps : Int
+  +restSeconds : Int
+}
+
+class WellnessHabit {
+  +id : UUID
+  +title : String
+  +category : String
+  +explanation : String
+  +durationMins : Int
+  +minMood : Int
+  +maxMood : Int
+  +embedding : Vector384
+}
+
+class EveningCheckIn {
+  +id : UUID
+  +userId : UUID
+  +checkinDate : Date
+  +moodScore : Int
+  +energyScore : Int
+  +adherenceMap : JSONB
+  +createdAt : DateTime
+}
+
+class WearableLog {
+  +id : UUID
+  +userId : UUID
+  +logDate : Date
+  +steps : Int
+  +avgHeartRate : Int
+  +sleepHours : Float
+  +activeCalories : Int
+  +sourcePlatform : String
+}
+
+class ExpertProfile {
+  +id : UUID
+  +userId : UUID
+  +domainTag : String
+  +licenseDocUrl : String
+  +approvalStatus : String
+  +rejectionReason : String
+  +reviewedByAdminId : UUID
+}
+
+class ExpertReview {
+  +id : UUID
+  +planId : UUID
+  +expertId : UUID
+  +decision : String
+  +modifiedPayload : JSONB
+  +annotation : String
+  +reviewedAt : DateTime
+}
+
+class Vendor {
+  +id : UUID
+  +name : String
+  +city : String
+  +mealType : String
+  +avgCostPkr : Int
+  +isHalal : Boolean
+  +whatsappUrl : String
+  +phoneNumber : String
+  +deliveryDeepLink : String
+}
+
+class Subscription {
+  +id : UUID
+  +userId : UUID
+  +gatewayProvider : String
+  +transactionRef : String
+  +amountPkr : Int
+  +status : String
+  +startsAt : DateTime
+  +expiresAt : DateTime
+}
+
+class PlanOrchestrator {
+  -dietEngine : DietEngine
+  -fitnessEngine : FitnessEngine
+  -wellnessEngine : WellnessEngine
+  +generateDailyPlan(userId, planDate) : DailyPlan
+  +substituteIngredient(ingredientId, pantry) : List<Ingredient>
+}
+
+interface PaymentGatewayInterface <<interface>> {
+  +createCheckoutSession(userId, amountPkr) : String
+  +verifyWebhook(payload, signature) : Boolean
+}
+
+class JazzCashAdapter {
+  +merchantId : String
+  +createCheckoutSession(userId, amountPkr) : String
+  +verifyWebhook(payload, signature) : Boolean
+}
+
+User "1" --> "1..*" ConstraintProfile : owns
+User "1" --> "0..*" DailyPlan : receives
+User "1" --> "0..*" EveningCheckIn : submits
+User "1" --> "0..*" WearableLog : syncs
+User "1" --> "0..1" ExpertProfile : applies_for
+User "1" --> "0..*" Subscription : holds
+DailyPlan "1" --> "0..*" ExpertReview : reviewed_by
+ExpertProfile "1" --> "0..*" ExpertReview : authors
+Recipe "1" --> "1..*" RecipeIngredient : contains
+Ingredient "1" --> "0..*" RecipeIngredient : used_in
+DailyPlan ..> Recipe : snapshots
+DailyPlan ..> Exercise : snapshots
+DailyPlan ..> WellnessHabit : snapshots
+PlanOrchestrator ..> ConstraintProfile : reads
+PlanOrchestrator ..> DailyPlan : builds
+PlanOrchestrator ..> Vendor : discovers
+PaymentGatewayInterface <|.. JazzCashAdapter : implements
+
+@enduml

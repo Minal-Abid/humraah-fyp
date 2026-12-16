@@ -1,0 +1,68 @@
+@startuml
+title Humraah (F26CS018) — UML Use Case Diagram
+left to right direction
+skinparam dpi 220
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam actorStyle stick
+skinparam defaultFontName "Arial"
+skinparam defaultFontSize 11
+skinparam usecase {
+  BackgroundColor #F8FAFC
+  BorderColor #1E3A5F
+  ArrowColor #334155
+}
+skinparam rectangle {
+  BorderColor #1E3A5F
+  BackgroundColor #FFFFFF
+}
+
+actor "Guest" as Guest
+actor "Free User" as FreeUser
+actor "Premium User" as PremiumUser
+actor "Licensed Expert" as Expert
+actor "Admin" as Admin
+
+PremiumUser --|> FreeUser
+
+rectangle "Humraah Wellness Platform" {
+  usecase "UC-01: Register &\nVerify Account" as UC01
+  usecase "UC-02: Complete 8-Constraint\nOnboarding" as UC02
+  usecase "UC-03: Generate Full\nDiet Plan" as UC03
+  usecase "UC-04: Substitute\nUnavailable Ingredient" as UC04
+  usecase "UC-05: Generate Fitness\nPlan with GIFs" as UC05
+  usecase "UC-06: Generate\nWellness Habits" as UC06
+  usecase "UC-07: Complete\nEvening Check-In" as UC07
+  usecase "UC-08: Meal Discovery &\nVendor Redirect" as UC08
+  usecase "UC-09: Premium Plan\nDelivery & 24h SLA" as UC09
+  usecase "UC-10: Sync Wearable\nHealth Data" as UC10
+  usecase "UC-11: Expert Review,\nAnnotate & Approve" as UC11
+  usecase "UC-12: Opt-In Cycle-Phase\nAwareness" as UC12
+  usecase "UC-13: Verify & Approve\nExpert Accounts" as UC13
+}
+
+Guest --> UC01
+FreeUser --> UC02
+FreeUser --> UC03
+FreeUser --> UC05
+FreeUser --> UC06
+FreeUser --> UC07
+FreeUser --> UC08
+FreeUser --> UC04
+FreeUser --> UC10
+FreeUser --> UC12
+
+PremiumUser --> UC09
+Expert --> UC11
+Expert --> UC13 : submits license
+Admin --> UC13
+
+UC03 ..> UC02 : <<include>>
+UC04 ..> UC03 : <<extend>>
+UC10 ..> UC03 : <<extend>>
+UC10 ..> UC05 : <<extend>>
+UC12 ..> UC03 : <<extend>>
+UC12 ..> UC05 : <<extend>>
+UC11 ..> UC09 : <<extend>>
+
+@enduml
